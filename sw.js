@@ -1,6 +1,6 @@
 // Service worker: cho app chạy offline.
 // Khi sửa code, tăng số VERSION để điện thoại tải bản mới.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/data.js', 'js/logic.js', 'js/plan.js', 'js/metrics.js', 'js/nutrition.js', 'js/chart.js', 'js/backup.js', 'js/remind.js',
@@ -9,7 +9,8 @@ const CORE = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  // cache: 'reload' → lấy thẳng từ máy chủ, không dùng bản trình duyệt đang giữ tạm
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -25,7 +26,7 @@ self.addEventListener('fetch', e => {
   const isFont = url.host === 'fonts.googleapis.com' || url.host === 'fonts.gstatic.com';
   if (url.origin === location.origin) {
     // File của app: mạng trước (luôn lấy bản mới nhất), mất mạng thì dùng bản đã lưu
-    e.respondWith(fetch(req).then(res => {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
       const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); return res;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
   } else if (isFont) {
