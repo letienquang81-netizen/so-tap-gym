@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test — Sổ tập gym</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 16px; }
+  .pass { color: #1f7a4d; } .fail { color: #d7263d; font-weight: 600; }
+  pre { white-space: pre-wrap; margin: 0 0 0 18px; color: #555; }
+  h1 { font-size: 22px; }
+</style>
+</head>
+<body>
+<h1 id="sum">Đang chạy test…</h1>
+<div id="out"></div>
+<script src="js/data.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/plan.js"></script>
+<script src="js/metrics.js"></script>
+<script src="js/backup.js"></script>
+<script src="js/remind.js"></script>
+<script>
+(function () {
+  const { L } = GL;
+  const out = document.getElementById('out');
+  let pass = 0, fail = 0;
+  // So sánh sâu, không phụ thuộc thứ tự khoá trong object
+  const canon = v => Array.isArray(v) ? v.map(canon) : (v && typeof v === 'object')
+    ? Object.keys(v).sort().reduce((o, k) => (o[k] = canon(v[k]), o), {}) : v;
+  const eq = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+  function test(name, fn) {
+    try { fn(); pass++; out.insertAdjacentHTML('beforeend', `<div class="pass">✓ ${name}</div>`); }
+    catch (e) { fail++; out.insertAdjacentHTML('beforeend', `<div class="fail">✗ ${name}</div><pre>${e.message}</pre>`); }
+  }
+  function expect(actual, expected) { if (!eq(actual, expected)) throw new Error('Mong đợi ' + JSON.stringify(expected) + ', nhận ' + JSON.stringify(actual)); }
+
+  // ---------- Loại buổi theo ngày ----------
+  const st = (start, shifts) => ({ start, shifts: shifts || [] });
+  const run = (s, from, n) => Array.from({ length: n }, (_, i) => L.dayType(L.addDays(from, i), s));
+
+  test('Chu kỳ cơ bản: Đẩy → Kéo → Chân → Nghỉ → Đẩy', () =>
+    expect(run(st('2026-12-01'), '2026-12-01', 6), ['push', 'pull', 'legs', 'rest', 'push', 'pull']));
+  test('Ngày trước ngày bắt đầu → null', () => expect(L.dayType('2026-11-30', st('2026-12-01')), null));
+  test('Chưa có ngày bắt đầu → null', () => expect(L.dayType('2026-12-01', {}), null));
+  test('Qua năm mới: 30/12 bắt đầu → 02/01 là Nghỉ', () =>
+    expect(run(st('2026-12-30'), '2026-12-30', 5), ['push', 'pull', 'legs', 'rest', 'push']));
+  test('Xa ngày bắt đầu: 400 ngày sau (400 mod 4 = 0) → Đẩy', () =>
+    expect(L.dayType(L.addDays('2026-12-01', 400), st('2026-12-01')), 'push'));
+  test('Lùi lịch 1 lần ở ngày Kéo: ngày đó nghỉ, Kéo dời sang hôm sau', () =>
+    expect(run(st('2026-12-01', ['2026-12-02']), '2026-12-01', 6), ['push', 'shift', 'pull', 'legs', 'rest', 'push']));
+  test('Lùi lịch 2 ngày liền', () =>
+    expect(run(st('2026-12-01', ['2026-12-02', '2026-12-03']), '2026-12-01', 5), ['push', 'shift', 'shift', 'pull', 'legs']));
+  test('Lùi lịch ngay ngày bắt đầu', () =>
+    expect(run(st('2026-12-01', ['2026-12-01']), '2026-12-01', 3), ['shift', 'push', 'pull']));
+  test('Lùi lịch không ảnh hưởng các ngày trước nó', () =>
+    expect(run(st('2026-12-01', ['2026-12-05']), '2026-12-01', 4), ['push', 'pull', 'legs', 'rest']));
+  test('Ngày lùi lịch trước ngày bắt đầu bị bỏ qua', () =>
+    expect(L.dayType('2026-12-02', st('2026-12-01', ['2026-11-20'])), 'pull'));
+  test('Ngày lùi lịch bị trùng chỉ tính 1 lần', () =>
+    expect(L.dayType('2026-12-03', st('2026-12-01', ['2026-12-02', '2026-12-02'])), 'pull'));
+  test('Thứ tự trong danh sách lùi lịch không quan trọng', () =>
+    expect(L.dayType('2026-12-10', st('2026-12-01', ['2026-12-08', '2026-12-03'])),
+           L.dayType('2026-12-10', st('2026-12-01', ['2026-12-03', '2026-12-08']))));
+
+  // ---------- Gợi ý tăng tạ ----------
+  const EX = { id: 'x', n: 'Bài thử', s: 3, r: '8–10', top: 10, rest: 90, inc: 2, u: 'lần' };
+  const BW = { id: 'b', n: 'Không tạ', s: 3, r: '10', top: 10, rest: 45, inc: 0, u: 'lần' };
+  const day = (exid, w) => ({ w: { [exid]: w } });
+  const full20 = [['20', '10'], ['20', '10'], ['20', '10']];
+
+  test('Lần đầu tập bài', () => {
+    const a = L.advice(EX, '2026-12-10', {});
+    expect([a.txt, a.kg, !!a.up], ['Lần đầu: chọn mức tạ còn dư 3–4 lần.', null, false]);
+  });
+  test('Mới 1 buổi → hiện "Lần trước"', () => {
+    const a = L.advice(EX, '2026-12-10', { '2026-12-01': day('x', [['20', '10'], ['20', '10'], ['20', '9']]) });
+    expect([a.txt, a.kg, !!a.up], ['Lần trước: 20 kg × 10/10/9 lần', 20, false]);
+  });
+  test('2 buổi liền đủ lần cùng mức tạ → tăng', () => {
+    const a = L.advice(EX, '2026-12-10', { '2026-12-01': day('x', full20), '2026-12-05': day('x', full20) });
+    expect([a.txt, a.kg, a.up], ['Đủ lần 2 buổi liền → hôm nay tăng lên 22 kg', 22, true]);
+  });
+  test('Vượt mốc (11 lần) vẫn tính là đủ', () => {
+    const w = [['20', '11'], ['20', '12'], ['20', '10']];
+    expect(L.advice(EX, '2026-12-10', { '2026-12-01': day('x', w), '2026-12-05': day('x', w) }).up, true);
+  });
+  test('Buổi gần nhất thiếu 1 lần → chưa tăng', () => {
+    const a = L.advice(EX, '2026-12-10', { '2026-12-01': day('x', full20), '2026-12-05': day('x', [['20', '10'], ['20', '10'], ['20', '9']]) });
+    expect([!!a.up, a.kg], [false, 20]);
+  });
+  test('Buổi cũ hơn thiếu → chưa tăng (cần 2 buổi liền)', () => {
+    const a = L.advice(EX, '2026-12-10', {
+      '2026-11-20': day('x', full20),
+      '2026-12-01': day('x', [['20', '8'], ['20', '8'], ['20', '8']]),
+      '2026-12-05': day('x', full20),
+    });
+    expect(!!a.up, false);
+  });
+  test('2 buổi đủ nhưng khác mức tạ → chưa tăng, gợi ý mức gần nhất', () => {
+    const a = L.advice(EX, '2026-12-10', { '2026-12-01': day('x', full20), '2026-12-05': day('x', [['22', '10'], ['22', '10'], ['22', '10']]) });
+    expect([!!a.up, a.kg], [false, 22]);
+  });
+  test('Một hiệp hạ tạ → chưa tăng', () => {
+    const a = L.advice(EX, '2026-12-10', { '2026-12-01': day('x', full20), '2026-12-05': day('x', [['20', '10'], ['20', '10'], ['18', '10']]) });
+    expect(!!a.up, false);
+  });
+  test('Thiếu hiệp (chỉ 2/3 hiệp) → chưa tăng', () => {
+    const a = L.advice(EX, '2026-12-10', { '2026-12-01': day('x', full20), '2026-12-05': day('x', [['20', '10'], ['20', '10']]) });
+    expect(!!a.up, false);
+  });
+  test('Bỏ qua buổi cùng ngày và sau ngày đang xem', () => {
+    const a = L.advice(EX, '2026-12-05', { '2026-12-01': day('x', full20), '2026-12-05': day('x', full20), '2026-12-09': day('x', full20) });
+    expect([!!a.up, a.txt], [false, 'Lần trước: 20 kg × 10/10/10 lần']);
+  });
+  test('Bỏ qua ngày chỉ ghi kg mà không ghi số lần', () => {
+    const a = L.advice(EX, '2026-12-10', { '2026-12-01': day('x', full20), '2026-12-03': day('x', [['25', ''], ['', '']]), '2026-12-05': day('x', full20) });
+    expect(a.up, true);
+  });
+  test('Mức tạ có dấu phẩy: 22,5 + 2,5 → 25', () => {
+    const E2 = Object.assign({}, EX, { inc: 2.5 });
+    const w = [['22,5', '10'], ['22.5', '10'], ['22,5', '10']];
+    const a = L.advice(E2, '2026-12-10', { '2026-12-01': day('x', w), '2026-12-05': day('x', w) });
+    expect([a.kg, a.txt], [25, 'Đủ lần 2 buổi liền → hôm nay tăng lên 25 kg']);
+  });
+  test('Bước tăng lẻ: 10 + 2,5 → 12,5 (hiện dấu phẩy)', () => {
+    const E2 = Object.assign({}, EX, { inc: 2.5 });
+    const w = [['10', '10'], ['10', '10'], ['10', '10']];
+    const a = L.advice(E2, '2026-12-10', { '2026-12-01': day('x', w), '2026-12-05': day('x', w) });
+    expect([a.kg, a.txt], [12.5, 'Đủ lần 2 buổi liền → hôm nay tăng lên 12,5 kg']);
+  });
+  test('Bài không tạ: lần trước không hiện kg', () => {
+    const a = L.advice(BW, '2026-12-10', { '2026-12-05': day('b', [['', '10'], ['', '9'], ['', '8']]) });
+    expect([a.txt, a.kg], ['Lần trước: 10/9/8 lần', null]);
+  });
+  test('Bài không tạ đủ mốc 2 buổi → gợi ý vượt mốc, không tăng kg', () => {
+    const w = [['', '10'], ['', '10'], ['', '10']];
+    const a = L.advice(BW, '2026-12-10', { '2026-12-01': day('b', w), '2026-12-05': day('b', w) });
+    expect([a.up, a.kg], [true, null]);
+  });
+
+  // ---------- Dữ liệu bài tập ----------
+  test('Mọi id bài là duy nhất', () => {
+    const ids = Object.values(GL.PLAN).flatMap(p => p.ex.map(e => e.id));
+    expect(ids.length, new Set(ids).size);
+  });
+  test('Số bài: Đẩy 7, Kéo 6, Chân 7', () =>
+    expect([GL.PLAN.push.ex.length, GL.PLAN.pull.ex.length, GL.PLAN.legs.ex.length], [7, 6, 7]));
+
+  // ---------- Giai đoạn 2: mục tiêu, trung bình tuần, điều chỉnh ----------
+  const { M } = GL;
+  test('Thanh đạm: 20 g → còn 120 g', () => { const m = M.meterInfo('pro', '20'); expect([m.ok, m.txt], [false, 'còn 120 g']); });
+  test('Thanh calo: 2.300 → đạt mục tiêu', () => expect(M.meterInfo('kcal', '2300').ok, true));
+  test('Thanh calo: 2.600 → vượt 200 kcal, thanh tối đa 100%', () => {
+    const m = M.meterInfo('kcal', '2600'); expect([m.txt, m.pct, m.ok], ['vượt 200 kcal', 100, false]);
+  });
+  test('Thanh trống → 0', () => expect(M.meterInfo('steps', '').n, 0));
+  test('Tuần bắt đầu thứ 2 (CN 06/12 thuộc tuần 30/11)', () =>
+    expect([M.weekKey('2026-12-06'), M.weekKey('2026-11-30'), M.weekKey('2026-12-07')], ['2026-11-30', '2026-11-30', '2026-12-07']));
+  test('Cân TB tuần, bỏ ngày trống, đọc dấu phẩy', () => {
+    const r = M.weeklyAvg({ '2026-11-30': { wt: '76' }, '2026-12-02': { wt: '77,0' }, '2026-12-03': { note: 'x' }, '2026-12-08': { wt: '75.5' } }, 'wt');
+    expect(r.map(x => [x.key, x.y, x.count]), [['2026-11-30', 76.5, 2], ['2026-12-07', 75.5, 1]]);
+  });
+  test('Chỉ lấy 12 tuần gần nhất', () => {
+    const days = {}; for (let i = 0; i < 20; i++) days[L.addDays('2026-01-05', i * 7)] = { wt: String(80 - i * .2) };
+    const r = M.weeklyAvg(days, 'wt', 12); expect([r.length, r[0].key], [12, L.addDays('2026-01-05', 8 * 7)]);
+  });
+  test('Thống kê nhanh: buổi tập 7/28 ngày, TB chỉ tính ngày có ghi', () => {
+    const q = M.quickStats({
+      '2026-12-01': { done: true, pro: '150' }, '2026-11-28': { done: true, pro: '130' },
+      '2026-11-20': { done: true, pro: '10' }, '2026-11-01': { done: true },
+    }, '2026-12-01');
+    expect([q.done7, q.done28, q.pro, q.kcal], [2, 3, 140, null]);
+  });
+  test('Bảng mức tạ: gần nhất & cao nhất, bỏ bài không tạ', () => {
+    const rows = M.liftTable({
+      '2026-11-01': { w: { incline: [['20', '10'], ['22', '8']], knee: [['', '10']] } },
+      '2026-11-05': { w: { incline: [['20', '10'], ['20', '']] } },
+    });
+    expect(rows.map(r => [r.ex.id, r.last, r.best, r.date]), [['incline', 20, 22, '2026-11-05']]);
+  });
+
+  // Dựng dữ liệu cân theo tuần: mảng giá trị TB cho các tuần kết thúc trước tuần hiện tại
+  function weeks(vals, thisMonday) {
+    const days = {};
+    vals.forEach((v, i) => { const mon = L.addDays(thisMonday, -7 * (vals.length - i)); days[mon] = { wt: String(v) }; days[L.addDays(mon, 2)] = { wt: String(v) }; });
+    return days;
+  }
+  const T = '2026-12-02', MON = '2026-11-30';
+  test('Điều chỉnh: cân & vòng bụng không giảm 3 tuần → có gợi ý', () => {
+    const d = weeks([76, 76.2, 76.1, 76], MON);
+    d['2026-11-02'] = Object.assign(d['2026-11-02'] || {}, { waist: '88' });
+    d['2026-11-28'] = { waist: '88,5' };
+    const a = M.adjustHint(d, T);
+    expect([!!a, a && a.wt, a && a.waist], [true, [76, 76], [88, 88.5]]);
+  });
+  test('Điều chỉnh: cân đang giảm → không gợi ý', () => {
+    const d = weeks([76.5, 76.2, 76, 75.8], MON);
+    d['2026-11-02'] = Object.assign(d['2026-11-02'] || {}, { waist: '88' }); d['2026-11-28'] = { waist: '88' };
+    expect(M.adjustHint(d, T), null);
+  });
+  test('Điều chỉnh: cân đứng nhưng vòng bụng giảm → không gợi ý', () => {
+    const d = weeks([76, 76, 76, 76], MON);
+    d['2026-11-02'] = Object.assign(d['2026-11-02'] || {}, { waist: '88' }); d['2026-11-28'] = { waist: '87' };
+    expect(M.adjustHint(d, T), null);
+  });
+  test('Điều chỉnh: chưa đo vòng bụng đủ 3 tuần → không gợi ý', () => {
+    const d = weeks([76, 76, 76, 76], MON); d['2026-11-20'] = { waist: '88' }; d['2026-11-28'] = { waist: '89' };
+    expect(M.adjustHint(d, T), null);
+  });
+  test('Điều chỉnh: thiếu tuần cân cách 3 tuần → không gợi ý', () => {
+    const d = weeks([76, 76, 76], MON); d['2026-11-01'] = { waist: '88' }; d['2026-11-28'] = { waist: '89' };
+    expect(M.adjustHint(d, T), null);
+  });
+  test('Điều chỉnh: tuần hiện tại (chưa xong) không được tính', () => {
+    const d = weeks([77, 76.5, 76.2, 76], MON);
+    d['2026-11-02'] = Object.assign(d['2026-11-02'] || {}, { waist: '88' }); d['2026-11-28'] = { waist: '88' };
+    d['2026-12-01'] = { wt: '79' };
+    expect(M.adjustHint(d, T), null);
+  });
+
+  // ---------- Giai đoạn 3: sao lưu / khôi phục ----------
+  const { B } = GL;
+  // Dữ liệu đúng như nút "Sao chép dữ liệu (JSON)" của bản web cũ xuất ra
+  const OLD = JSON.stringify({
+    days: {
+      '2026-11-23': { w: { incline: [['20', '10'], ['20', '10'], ['20', '9']] }, done: true, wt: '77,2', kcal: '2300', pro: '150', steps: '9000', note: 'ngủ 7 tiếng' },
+      '2026-11-24': { wt: '77' },
+    },
+    settings: { start: '2026-11-23', shifts: ['2026-11-25'] },
+  });
+  test('Nhập dữ liệu bản web cũ', () => {
+    const r = B.parseBackup(OLD);
+    expect([r.ok, r.summary.days, r.summary.sessions, r.summary.from, r.summary.to, r.data.settings],
+      [true, 2, 1, '2026-11-23', '2026-11-24', { start: '2026-11-23', shifts: ['2026-11-25'] }]);
+    expect(r.data.days['2026-11-23'].w.incline[2], ['20', '9']);
+  });
+  test('Xuất rồi nhập lại → giữ nguyên dữ liệu', () => {
+    const S = JSON.parse(OLD); S.settings.targets = { pro: [150, 170] };
+    const r = B.parseBackup(B.exportJson(S));
+    expect([r.data.days, r.data.settings], [S.days, S.settings]);
+  });
+  test('Không phải JSON → báo lỗi', () => expect(B.parseBackup('hello').ok, false));
+  test('JSON thiếu "days" → báo lỗi', () => expect(B.parseBackup('{"a":1}').ok, false));
+  test('Bỏ qua khoá ngày sai định dạng và trường lạ', () => {
+    const r = B.parseBackup(JSON.stringify({ days: { 'abc': { wt: '1' }, '2026-12-01': { wt: 76, evil: '<x>', done: 'yes' } } }));
+    expect(r.data.days, { '2026-12-01': { wt: '76' } });
+  });
+  test('Số lưu dạng số được đổi thành chuỗi', () => {
+    const r = B.parseBackup(JSON.stringify({ days: { '2026-12-01': { w: { bench: [[30, 10]] }, kcal: 2200 } } }));
+    expect(r.data.days['2026-12-01'], { kcal: '2200', w: { bench: [['30', '10']] } });
+  });
+  test('Mục tiêu không hợp lệ bị bỏ', () =>
+    expect(B.cleanTargets({ kcal: [2400, 2200], pro: [140, 160], steps: ['a', 1] }), { pro: [140, 160] }));
+  test('Gộp: ngày trùng lấy theo file, ngày khác giữ nguyên', () => {
+    const S = { days: { '2026-11-23': { wt: '80' }, '2026-11-30': { wt: '76' } }, settings: { start: '2026-12-01', shifts: [] } };
+    const r = B.mergeBackup(S, B.parseBackup(OLD).data);
+    expect([r.added, r.replaced, S.days['2026-11-23'].wt, S.days['2026-11-30'].wt, S.settings.start], [1, 1, '77,2', '76', '2026-11-23']);
+  });
+  test('Thay toàn bộ: ngày không có trong file bị xoá', () => {
+    const S = { days: { '2026-11-30': { wt: '76' } }, settings: { start: '2026-12-01', shifts: [] } };
+    B.replaceWith(S, B.parseBackup(OLD).data);
+    expect(Object.keys(S.days).sort(), ['2026-11-23', '2026-11-24']);
+  });
+  test('File có BOM ở đầu vẫn đọc được', () => expect(B.parseBackup('﻿' + OLD).ok, true));
+
+  // ---------- Giai đoạn 4: sửa bài, nhắc tập ----------
+  const { P, R } = GL;
+  test('Kiểm tra bài: hợp lệ, chuẩn hoá số & đơn vị', () => {
+    const v = P.validateEx({ id: 'bench', n: '  Đẩy ngực máy ', s: '4', r: '', top: '12', rest: '90', inc: '2,5', u: 'x' });
+    expect([v.ok, v.ex], [true, { id: 'bench', n: 'Đẩy ngực máy', s: 4, r: '12', top: 12, rest: 90, inc: 2.5, u: 'lần' }]);
+  });
+  test('Kiểm tra bài: thiếu tên / hiệp sai / tăng âm → lỗi', () =>
+    expect([P.validateEx({ n: '', s: 3, top: 10, rest: 60, inc: 0 }).ok, P.validateEx({ n: 'a', s: 0, top: 10, rest: 60, inc: 0 }).ok,
+      P.validateEx({ n: 'a', s: 3, top: 10, rest: 60, inc: -1 }).ok], [false, false, false]));
+  test('Bài mới được tạo id riêng, không trùng', () => {
+    const a = P.validateEx({ n: 'A', s: 3, top: 10, rest: 60, inc: 0 }).ex.id, b = P.validateEx({ n: 'B', s: 3, top: 10, rest: 60, inc: 0 }).ex.id;
+    expect([a !== b, /^c/.test(a)], [true, true]);
+  });
+  test('Danh sách tuỳ chỉnh: bỏ bài hỏng & id trùng, ngày lạ', () => {
+    const ok = { id: 'x1', n: 'A', s: 3, r: '10', top: 10, rest: 60, inc: 0, u: 'lần' };
+    const p = P.cleanPlan({ push: [ok, { ...ok }, { n: '' }], foo: [ok] });
+    expect(p, { push: [ok] });
+  });
+  test('Áp danh sách tuỳ chỉnh rồi về mặc định', () => {
+    const one = [{ id: 'z', n: 'Chỉ một bài', s: 2, r: '10', top: 10, rest: 60, inc: 1, u: 'lần' }];
+    P.applyPlan({ plan: { pull: one } });
+    const custom = [GL.PLAN.pull.ex.length, GL.PLAN.push.ex.length];
+    P.applyPlan({});
+    expect([custom, GL.PLAN.pull.ex.length], [[1, 7], 6]);
+  });
+  test('Sao lưu giữ danh sách bài và giờ nhắc', () => {
+    const one = [{ id: 'z', n: 'Bài', s: 2, r: '10', top: 10, rest: 60, inc: 1, u: 'lần' }];
+    const r = B.parseBackup(JSON.stringify({ days: {}, settings: { start: '2026-12-01', shifts: [], plan: { legs: one }, remind: { time: '18:30', before: 15 } } }));
+    expect([r.data.settings.plan, r.data.settings.remind], [{ legs: one }, { time: '18:30', before: 15 }]);
+  });
+  test('Lịch .ics: chỉ ngày tập, bỏ ngày nghỉ & ngày lùi lịch', () => {
+    const { ics, count } = R.buildIcs({ start: '2026-12-01', shifts: ['2026-12-02'] }, GL.PLAN, '2026-12-01', 8, '18:30', 15);
+    // 01 Đẩy, 02 lùi, 03 Kéo, 04 Chân, 05 Nghỉ, 06 Đẩy, 07 Kéo, 08 Chân
+    const starts = [...ics.matchAll(/DTSTART:(\d+)T(\d+)/g)].map(m => m[1].slice(6) + '@' + m[2]);
+    expect([count, starts], [6, ['01@183000', '03@183000', '04@183000', '06@183000', '07@183000', '08@183000']]);
+  });
+  test('Lịch .ics: báo trước, tiêu đề, dòng ≤ 75 byte, CRLF', () => {
+    const { ics } = R.buildIcs({ start: '2026-12-01', shifts: [] }, GL.PLAN, '2026-12-01', 1, '07:00', 30);
+    const enc = new TextEncoder();
+    const lines = ics.split('\r\n');
+    expect([ics.includes('TRIGGER:-PT30M'), ics.includes('SUMMARY:Tập Đẩy — Sổ tập gym'), lines.every(l => enc.encode(l).length <= 75), !/[^\r]\n/.test(ics)],
+      [true, true, true, true]);
+  });
+  test('Lịch .ics: escape dấu phẩy, chấm phẩy', () => expect(R.icsText('a,b;c\nd'), 'a\\,b\\;c\\nd'));
+  test('Lịch .ics: giờ sai → báo lỗi', () => { let e = null; try { R.buildIcs({ start: '2026-12-01' }, GL.PLAN, '2026-12-01', 4, '25:00', 0); } catch (x) { e = x; } expect(!!e, true); });
+
+  const sum = document.getElementById('sum');
+  sum.textContent = fail ? `${fail} test lỗi / ${pass + fail}` : `Tất cả ${pass} test đều qua`;
+  sum.className = fail ? 'fail' : 'pass';
+  window.TEST_RESULT = { pass, fail };
+})();
+</script>
+</body>
+</html>
