@@ -3,7 +3,7 @@
 // Nhập được dữ liệu từ bản web cũ (nút "Sao chép dữ liệu (JSON)").
 (function (G) {
   const DATE = /^\d{4}-\d\d-\d\d$/;
-  const FIELDS = ['wt', 'waist', 'kcal', 'pro', 'steps', 'note'];
+  const FIELDS = ['wt', 'waist', 'bf', 'kcal', 'pro', 'steps', 'note'];
   const str = v => v == null ? '' : String(v);
 
   /** Làm sạch một ngày: chỉ giữ các trường đã biết, ép về chuỗi như người dùng gõ. */
@@ -59,6 +59,8 @@
       if (p) settings.plan = p;
       if (s.remind && typeof s.remind === 'object' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.remind.time || ''))
         settings.remind = { time: s.remind.time, before: Math.max(0, Math.min(120, s.remind.before | 0)) };
+      if (G.N && G.N.ACT.some(a => a[0] === s.act)) settings.act = s.act;
+      if (s.cycleV === 2) settings.cycleV = 2;
     }
     const keys = Object.keys(days).sort();
     if (!keys.length && !settings) return { ok: false, error: 'File sao lưu không có dữ liệu nào.' };

@@ -12,6 +12,7 @@ Web app chạy offline, cài lên màn hình chính iPhone qua Safari. Không c�
 | `js/plan.js` | Danh sách bài sửa được trong app (lưu ở `settings.plan`) |
 | `js/remind.js` | Tạo file lịch .ics để nhắc tập |
 | `js/metrics.js` | Logic thuần: mục tiêu ăn uống, trung bình tuần, thống kê, quy tắc điều chỉnh |
+| `js/nutrition.js` | Logic thuần: BMR Katch–McArdle, TDEE, calo + đạm / tinh bột / béo theo ngày tập / ngày nghỉ |
 | `js/chart.js` | Biểu đồ đường SVG |
 | `js/backup.js` | Đọc / kiểm tra / gộp file sao lưu JSON |
 | `js/store.js` | Lưu trên máy (`localStorage`, khoá `gymlog`, cùng cấu trúc với bản web cũ) |
@@ -52,4 +53,5 @@ Khi sửa code: upload lại file đã sửa, tăng `VERSION` trong `sw.js` (v1 
 - [x] **Giai đoạn 3:** sửa mục tiêu, sao lưu (file .json / sao chép), khôi phục (chọn file / dán, gộp hoặc thay toàn bộ, nhập được dữ liệu bản web cũ), biểu tượng app.
 - [x] **Giai đoạn 4a:** sửa danh sách bài trong app (thêm / sửa / xoá / đổi thứ tự, giữ lịch sử theo id).
 - [x] **Giai đoạn 4b:** nhắc tập qua app Lịch của iPhone (file .ics 8 tuần tới, không cần máy chủ).
+- [x] **Giai đoạn 5:** thẻ "Ăn hôm nay" (Katch–McArdle, cho skinny fat), ô % mỡ, nút Sửa / Thêm bài ngay trên màn hình Hôm nay, chu kỳ tính từ 02/12/2026.
 - [ ] **Giai đoạn 4c:** đồng bộ nhiều máy (Supabase / Firebase — cần tài khoản).

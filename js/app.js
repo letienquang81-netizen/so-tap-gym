@@ -1,6 +1,6 @@
 // Giao diện: 3 tab Hôm nay · Tiến độ · Cài đặt
 (function (G) {
-  const { PLAN, L, M, B, P, R, store, timer } = G;
+  const { PLAN, L, M, B, P, R, N, store, timer } = G;
   let charts = [];
   const { num, today, addDays, fmtDay, fmtKg } = L;
   const S = store.data;
@@ -11,6 +11,8 @@
 
   if (!S.settings || !S.settings.start) { S.settings = { start: today(), shifts: [] }; store.save(); }
   if (!Array.isArray(S.settings.shifts)) S.settings.shifts = [];
+  // Đặt lại chu kỳ một lần: buổi tập đầu tiên là 02/12/2026 (Ngày 1 = Đẩy), xoá các lần lùi lịch cũ
+  if (S.settings.cycleV !== 2) { S.settings.start = '2026-12-02'; S.settings.shifts = []; S.settings.cycleV = 2; store.save(); }
   P.applyPlan(S.settings);
 
   let tab = 'today', cur = today(), seenToday = today(), msg = '';
@@ -48,12 +50,12 @@
     h += `<p class="status" id="st" role="status">${esc(msg)}</p></div></div><div class="wrap">`;
 
     if (P && P.ex.length) {
-      for (const ex of P.ex) {
+      P.ex.forEach((ex, idx) => {
         const w = (D.w || {})[ex.id] || [];
         const a = L.advice(ex, d, S.days);
         const ph = a.kg != null ? fmtKg(a.kg) : '';
         const done = exComplete(ex, w);
-        h += `<div class="card ex${done ? ' complete' : ''}" data-card="${ex.id}"><h3>${esc(ex.n)}<span class="check">${done ? '✓ đủ mốc' : ''}</span></h3>
+        h += `<div class="card ex${done ? ' complete' : ''}" data-card="${ex.id}"><h3><span class="t">${esc(ex.n)}<span class="check">${done ? '✓ đủ mốc' : ''}</span></span><button class="ib sm" data-pact="edit" data-from="today" data-d="${t}" data-i="${idx}" aria-label="Sửa ${esc(ex.n)}">Sửa</button></h3>
           <div class="meta">${ex.s} × ${ex.r} ${ex.u} · nghỉ ${ex.rest}s${ex.inc ? '' : ' · không cần tạ'}</div>
           <div class="hint${a.up ? ' up' : ''}">${esc(a.txt)}</div>`;
         for (let i = 0; i < ex.s; i++) {
@@ -65,12 +67,14 @@
             <button class="rest" data-rest="${ex.rest}" aria-label="Bắt đầu nghỉ ${ex.rest} giây">${ex.rest}s</button></div>`;
         }
         h += `</div>`;
-      }
+      });
+      h += `<button class="btn ghost" data-pact="add" data-from="today" data-d="${t}">+ Thêm bài vào buổi ${P.name}</button>`;
       h += `<button class="btn ${D.done ? 'done' : ''}" data-done>${D.done ? '✓ Đã hoàn thành buổi tập' : 'Đánh dấu hoàn thành buổi tập'}</button>`;
       if (d >= today()) h += `<div class="card"><p class="muted" style="margin:0 0 10px">Bận ${isToday ? 'hôm nay' : 'ngày này'}? Lùi cả chu kỳ sang ngày mai, buổi ${P.name} không bị bỏ.</p><button class="btn ghost" data-shift>Lùi lịch sang ngày mai</button></div>`;
     } else if (P) {
       h += `<div class="card"><h2>Ngày hồi phục</h2><p class="muted" style="margin:0">Không tập tạ. Đi bộ 30–45 phút, ngủ 7–8 tiếng, vẫn ăn đủ đạm.</p>${t === 'shift' ? '<br><button class="btn ghost" data-unshift>Bỏ lùi lịch</button>' : ''}</div>`;
     }
+    h += `<div class="card" id="nut">${vNut()}</div>`;
     h += vBody(D);
     h += `</div>`;
     return h;
@@ -80,7 +84,7 @@
   const METERS = [['kcal', 'Calo', [100, 300, 500]], ['pro', 'Đạm', [10, 25, 40]], ['steps', 'Bước chân', [1000, 3000]]];
 
   function meterHtml(k, v) {
-    const m = M.meterInfo(k, v);
+    const m = M.meterInfo(k, v, dayTargets());
     return `<div class="h"><span>${M.fmtN(m.n, 0)} / ${M.fmtN(m.lo, 0)}–${M.fmtN(m.hi, 0)} ${m.unit}</span><span class="${m.ok ? 'ok' : ''}">${m.ok ? '✓ ' : ''}${m.txt}</span></div>
       <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${m.hi}" aria-valuenow="${m.n}" aria-label="${k}"><div class="${m.ok ? 'ok' : ''}" style="width:${m.pct}%"></div></div>`;
   }
@@ -88,16 +92,66 @@
   function vBody(D) {
     let h = `<div class="card"><h2>Cơ thể & ăn uống</h2><div class="row2">
       <div><label class="l" for="m-wt">Cân nặng</label><div class="fld"><input id="m-wt" inputmode="decimal" data-m="wt" value="${esc(D.wt ?? '')}" placeholder="${esc(lastVal('wt'))}"><i>kg</i></div></div>
-      <div><label class="l" for="m-waist">Vòng bụng</label><div class="fld"><input id="m-waist" inputmode="decimal" data-m="waist" value="${esc(D.waist ?? '')}" placeholder="${esc(lastVal('waist'))}"><i>cm</i></div></div></div>
-      <p class="muted" style="margin:6px 0 0">Cân sau khi thức dậy. Vòng bụng đo ngang rốn, 2 tuần/lần. Số mờ là lần ghi trước.</p>`;
+      <div><label class="l" for="m-waist">Vòng bụng</label><div class="fld"><input id="m-waist" inputmode="decimal" data-m="waist" value="${esc(D.waist ?? '')}" placeholder="${esc(lastVal('waist'))}"><i>cm</i></div></div>
+      <div><label class="l" for="m-bf">Mỡ cơ thể</label><div class="fld"><input id="m-bf" inputmode="decimal" data-m="bf" value="${esc(D.bf ?? '')}" placeholder="${esc(lastVal('bf'))}"><i>%</i></div></div></div>
+      <p class="muted" style="margin:6px 0 0">Cân sau khi thức dậy. Vòng bụng đo ngang rốn, 2 tuần/lần. % mỡ đo bằng InBody hoặc thước kẹp, 2–4 tuần/lần. Số mờ là lần ghi trước.</p>`;
     for (const [k, l, q] of METERS) {
       h += `<div class="meter"><label class="l" for="m-${k}">${l}</label>
-        <div class="fld"><input id="m-${k}" inputmode="numeric" pattern="[0-9]*" data-m="${k}" value="${esc(D[k] ?? '')}"><i>${G.TARGETS[k][2]}</i></div>
+        <div class="fld"><input id="m-${k}" inputmode="numeric" pattern="[0-9]*" data-m="${k}" value="${esc(D[k] ?? '')}"><i>${dayTargets()[k][2]}</i></div>
         <div id="mt-${k}">${meterHtml(k, D[k])}</div>
         <div class="quick">${q.map(x => `<button data-plus="${k}" data-v="${x}">+${M.fmtN(x, 0)}</button>`).join('')}</div></div>`;
     }
     h += `<label class="l" for="m-note">Ghi chú</label><input id="m-note" class="note" data-m="note" value="${esc(D.note ?? '')}" placeholder="Ngủ, cảm giác, đau mỏi…"></div>`;
     return h;
+  }
+
+  // ---------- Ăn hôm nay (Katch–McArdle) ----------
+  const isTrain = d => ['push', 'pull', 'legs'].includes(typeOf(d));
+  const act = () => S.settings.act || N.DEFAULT_ACT;
+  const fc = n => String(n).replace('.', ',');
+
+  function nutPlan(d) {
+    const w = N.latest(S.days, 'wt', d), b = N.latest(S.days, 'bf', d);
+    return { w, b, p: w && b ? N.plan(w.v, b.v, act(), isTrain(d)) : null };
+  }
+
+  // Mục tiêu cho thanh tiến độ: calo & đạm tự tính khi đã có cân nặng + % mỡ
+  function dayTargets() {
+    const { p } = nutPlan(cur);
+    return p ? { ...G.TARGETS, ...N.ranges(p) } : G.TARGETS;
+  }
+
+  function vNut() {
+    const { w, b, p } = nutPlan(cur);
+    const f = n => M.fmtN(n, 0), f1 = n => M.fmtN(n, 1);
+    const when = x => x.date === cur ? 'hôm nay' : fmtDay(x.date);
+    let h = `<h2>Ăn ${cur === today() ? 'hôm nay' : 'ngày này'}</h2>`;
+    if (!p) {
+      const miss = [!w && 'cân nặng', !b && '% mỡ cơ thể'].filter(Boolean).join(' và ');
+      if (miss) h += `<p class="muted" style="margin:0">Nhập <b>${miss}</b> ở thẻ "Cơ thể & ăn uống" bên dưới để tính calo, đạm, tinh bột theo công thức Katch–McArdle.</p>`;
+      else h += `<p class="muted" style="margin:0">Số liệu chưa hợp lệ: cân nặng 30–250 kg, % mỡ 3–60%.</p>`;
+      return h;
+    }
+    h += `<p class="muted" style="margin:0 0 6px">${p.train ? 'Ngày tập: ăn hơi thiếu, nhiều tinh bột để có sức tập.' : 'Ngày nghỉ: bớt tinh bột, giữ nguyên đạm.'}</p>
+      <div class="kcal"><span class="num">${f(p.kcal)}</span> kcal</div>
+      <div class="macros">
+        <div class="mac"><div class="num">${f(p.pro)}<small> g</small></div><b>Đạm</b><small>${f(p.pro * 4)} kcal</small></div>
+        <div class="mac"><div class="num">${f(p.carb)}<small> g</small></div><b>Tinh bột</b><small>${f(p.carb * 4)} kcal</small></div>
+        <div class="mac"><div class="num">${f(p.fat)}<small> g</small></div><b>Chất béo</b><small>${f(p.fat * 9)} kcal</small></div>
+      </div>
+      <p class="muted" style="margin:10px 0 0">Theo cân ${f1(w.v)} kg (${when(w)}) · mỡ ${f1(b.v)}% (${when(b)}).</p>
+      <label class="l" for="act" style="margin-top:12px">Mức vận động</label>
+      <select id="act">${N.ACT.map(([v, l]) => `<option value="${v}"${v === p.act ? ' selected' : ''}>${fc(v)} · ${l}</option>`).join('')}</select>`;
+    return h;
+  }
+
+  // Vẽ lại thẻ "Ăn hôm nay" và thanh calo/đạm khi đổi cân nặng, % mỡ hay mức vận động
+  function refreshNut() {
+    const el = document.getElementById('nut');
+    if (!el) return;
+    el.innerHTML = vNut();
+    const D = store.day(cur);
+    for (const k of ['kcal', 'pro']) { const m = document.getElementById('mt-' + k); if (m) m.innerHTML = meterHtml(k, D[k]); }
   }
 
   // Lần đo gần nhất trước ngày đang xem (gợi ý mờ trong ô)
@@ -201,7 +255,7 @@
         <div class="fld"><input inputmode="numeric" pattern="[0-9]*" data-t="${k}" data-j="0" value="${lo}" aria-label="${TLABEL[k]} tối thiểu"><i>từ</i></div>
         <div class="fld"><input inputmode="numeric" pattern="[0-9]*" data-t="${k}" data-j="1" value="${hi}" aria-label="${TLABEL[k]} tối đa"><i>đến</i></div></div>`;
     }
-    h += `<p class="muted" id="tmsg" style="margin:0 0 10px">Cân nặng: giảm 0,25–0,5 kg/tuần.</p>
+    h += `<p class="muted" id="tmsg" style="margin:0 0 10px">Khi đã nhập cân nặng và % mỡ, calo và đạm tự tính mỗi ngày theo Katch–McArdle (thẻ "Ăn hôm nay"). Hai mục trên chỉ dùng khi chưa có % mỡ.</p>
       ${st.targets ? '<button class="btn ghost" data-resettargets>Về mục tiêu mặc định</button>' : ''}</div>`;
 
     const nEx = P.DAYS.map(t => PLAN[t].ex.length);
@@ -245,12 +299,12 @@
   }
 
   // ---------- Sửa danh sách bài ----------
-  let planOpen = false, planDay = 'push', editIdx = null, planMsg = '';
+  let planOpen = false, planDay = 'push', editIdx = null, planMsg = '', planFrom = null;
   const DAYNAME = { push: 'Đẩy', pull: 'Kéo', legs: 'Chân + bụng' };
 
   function vPlan() {
     const list = PLAN[planDay].ex;
-    let h = `<div class="top"><div class="wrap"><div class="nav"><button class="ib sm" data-pact="close">‹ Cài đặt</button><b></b></div>
+    let h = `<div class="top"><div class="wrap"><div class="nav"><button class="ib sm" data-pact="close">‹ ${planFrom === 'today' ? 'Hôm nay' : 'Cài đặt'}</button><b></b></div>
       <h1>Sửa bài tập</h1><p class="sub">Đổi tên hay số hiệp vẫn giữ lịch sử của bài. Xoá bài chỉ ẩn khỏi lịch tập, dữ liệu cũ vẫn còn.</p></div></div><div class="wrap">
       <div class="seg" role="tablist">${P.DAYS.map(t => `<button role="tab" aria-selected="${t === planDay}" class="${t === planDay ? 'on' : ''}" data-pact="day" data-d="${t}">${DAYNAME[t]}</button>`).join('')}</div>`;
     if (planMsg) h += `<p class="muted" role="status" style="margin:10px 0 0">${esc(planMsg)}</p>`;
@@ -297,14 +351,16 @@
     const i = +ds.i;
     planMsg = '';
     switch (ds.pact) {
-      case 'open': planOpen = true; editIdx = null; break;
-      case 'close': planOpen = false; editIdx = null; break;
+      case 'open': planOpen = true; planFrom = null; editIdx = null; break;
+      case 'close': planOpen = false; planFrom = null; editIdx = null; break;
       case 'day': planDay = ds.d; editIdx = null; break;
       case 'up': if (i > 0) { [list[i - 1], list[i]] = [list[i], list[i - 1]]; saveList(planDay, list); } break;
       case 'down': if (i < list.length - 1) { [list[i + 1], list[i]] = [list[i], list[i + 1]]; saveList(planDay, list); } break;
-      case 'edit': editIdx = i; break;
-      case 'add': editIdx = -1; break;
-      case 'cancel': editIdx = null; break;
+      case 'edit': case 'add':
+        // Mở từ màn hình Hôm nay: vào thẳng form sửa/thêm của ngày đó, xong thì quay lại
+        if (ds.from) { planOpen = true; planFrom = ds.from; planDay = ds.d; }
+        editIdx = ds.pact === 'add' ? -1 : i; break;
+      case 'cancel': editIdx = null; if (planFrom === 'today') planOpen = false; break;
       case 'reset':
         if (!confirm(`Đưa ngày ${DAYNAME[planDay]} về danh sách bài mặc định?`)) return;
         delete S.settings.plan[planDay];
@@ -321,6 +377,7 @@
         saveList(planDay, list);
         planMsg = '✓ Đã lưu "' + v.ex.n + '".';
         editIdx = null;
+        if (planFrom === 'today') { planOpen = false; msg = planMsg; }
         break;
       }
       case 'del': deleteEx(); return;
@@ -336,7 +393,9 @@
     list.splice(editIdx, 1);
     saveList(planDay, list);
     planMsg = 'Đã xoá "' + ex.n + '".';
-    editIdx = null; render(); scrollTo(0, 0);
+    editIdx = null;
+    if (planFrom === 'today') { planOpen = false; msg = planMsg; }
+    render(); scrollTo(0, 0);
   }
 
   // ---------- Nhắc tập qua app Lịch ----------
@@ -433,7 +492,7 @@
   }
 
   function render() {
-    app.innerHTML = tab === 'today' ? vToday() : tab === 'prog' ? vProg() : (planOpen ? vPlan() : vSet());
+    app.innerHTML = planOpen ? vPlan() : tab === 'today' ? vToday() : tab === 'prog' ? vProg() : vSet();
     drawCharts();
     document.querySelectorAll('#tabs button').forEach(b => {
       const on = b.dataset.tab === tab;
@@ -459,6 +518,7 @@
       D[k] = el.value;
       const m = document.getElementById('mt-' + k);
       if (m) m.innerHTML = meterHtml(k, el.value);
+      if (k === 'wt' || k === 'bf') refreshNut();
       store.save();
       return;
     }
@@ -507,6 +567,8 @@
       if (!Object.keys(t).length) delete S.settings.targets;
       applyTargets(); store.save(); store.writeNow();
       msg.textContent = `✓ Đã lưu mục tiêu ${TLABEL[k].toLowerCase()}: ${M.fmtN(lo, 0)}–${M.fmtN(hi, 0)} ${d[2]}.`;
+    } else if (el.id === 'act') {
+      S.settings.act = +el.value; store.save(); store.writeNow(); refreshNut();
     } else if (el.id === 'rtime' || el.id === 'rbefore') {
       remindSettings();
     } else if (el.id === 'impfile' && el.files && el.files[0]) {
@@ -553,7 +615,7 @@
   document.getElementById('tabs').addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    tab = b.dataset.tab; planOpen = false; editIdx = null; planMsg = ''; render(); scrollTo(0, 0);
+    tab = b.dataset.tab; planOpen = false; planFrom = null; editIdx = null; planMsg = ''; render(); scrollTo(0, 0);
   });
 
   // Mở lại app sau nửa đêm → nhảy sang ngày mới nếu đang xem "hôm nay"

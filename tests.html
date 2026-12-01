@@ -18,6 +18,7 @@
 <script src="js/logic.js"></script>
 <script src="js/plan.js"></script>
 <script src="js/metrics.js"></script>
+<script src="js/nutrition.js"></script>
 <script src="js/backup.js"></script>
 <script src="js/remind.js"></script>
 <script>
@@ -309,6 +310,35 @@
   });
   test('Lịch .ics: escape dấu phẩy, chấm phẩy', () => expect(R.icsText('a,b;c\nd'), 'a\\,b\\;c\\nd'));
   test('Lịch .ics: giờ sai → báo lỗi', () => { let e = null; try { R.buildIcs({ start: '2026-12-01' }, GL.PLAN, '2026-12-01', 4, '25:00', 0); } catch (x) { e = x; } expect(!!e, true); });
+
+  // ---------- Ăn uống: Katch–McArdle ----------
+  const N = GL.N;
+  // 70 kg, 25% mỡ → LBM 52,5 → BMR 370 + 21,6×52,5 = 1504 → TDEE ×1,55 = 2331,2
+  test('Katch–McArdle: LBM, BMR, TDEE', () => {
+    const p = N.plan(70, 25, 1.55, true);
+    expect([p.lbm, p.fatKg, p.bmr, p.tdee], [52.5, 17.5, 1504, 2331]);
+  });
+  test('Ngày tập: TDEE −10%, macro cộng lại ≈ calo', () => {
+    const p = N.plan(70, 25, 1.55, true);
+    // 2331,2 × 0,9 = 2098 → làm tròn 2100; đạm 126; béo 1,1×70 = 77; tinh bột (2100−504−693)/4 ≈ 226
+    expect([p.kcal, p.pro, p.fat, p.carb], [2100, 126, 77, 226]);
+  });
+  test('Ngày nghỉ: TDEE −20%, đạm & béo giữ nguyên, bớt tinh bột', () => {
+    const t = N.plan(70, 25, 1.55, true), r = N.plan(70, 25, 1.55, false);
+    expect([r.kcal, r.pro === t.pro, r.fat === t.fat, r.carb < t.carb], [1860, true, true, true]);
+  });
+  test('Cùng cân nặng, ít mỡ hơn → BMR cao hơn', () =>
+    expect(N.plan(80, 12, 1.55, true).bmr > N.plan(80, 30, 1.55, true).bmr, true));
+  test('Số liệu sai → null; hệ số lạ → dùng mặc định', () =>
+    expect([N.plan(70, 0, 1.55, true), N.plan(10, 20, 1.55, true), N.plan(70, 25, 9, true).act], [null, null, 1.55]));
+  test('Lấy lần đo % mỡ gần nhất ≤ ngày đang xem', () => {
+    const days = { '2026-12-01': { bf: '24' }, '2026-12-10': { bf: '22,5' }, '2026-12-20': { bf: '21' } };
+    expect([N.latest(days, 'bf', '2026-12-15'), N.latest(days, 'bf', '2026-11-30')], [{ v: 22.5, date: '2026-12-10' }, null]);
+  });
+  test('Sao lưu giữ % mỡ và mức vận động', () => {
+    const r = B.parseBackup(JSON.stringify({ days: { '2026-12-02': { bf: 22 } }, settings: { start: '2026-12-02', act: 1.725, cycleV: 2 } }));
+    expect([r.data.days['2026-12-02'].bf, r.data.settings.act, r.data.settings.cycleV], ['22', 1.725, 2]);
+  });
 
   const sum = document.getElementById('sum');
   sum.textContent = fail ? `${fail} test lỗi / ${pass + fail}` : `Tất cả ${pass} test đều qua`;

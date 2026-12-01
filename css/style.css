@@ -51,6 +51,22 @@ h3 { font-size: 21px; margin: 0; line-height: 1.15; }
 .hint { font-size: 14px; padding: 8px 10px; border-radius: 10px; background: var(--field); margin-bottom: 10px; }
 .hint.up { background: var(--red2); color: var(--red-ink); font-weight: 600; }
 
+.ex h3 { display: flex; align-items: center; gap: 8px; }
+.ex h3 .t { flex: 1; }
+.ex h3 .ib { font-family: "Be Vietnam Pro", system-ui, sans-serif; font-weight: 500; height: 36px; min-width: 0; }
+
+/* Ăn hôm nay */
+.kcal { font-size: 15px; color: var(--mute); }
+.kcal .num { font-size: 48px; line-height: 1; color: var(--ink); margin-right: 4px; }
+.macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.mac { background: var(--field); border-radius: 12px; padding: 10px; border-top: 4px solid var(--red); }
+.mac:nth-child(2) { border-top-color: #e0a526; }
+.mac:nth-child(3) { border-top-color: #4a8fd6; }
+.mac .num { font-size: 30px; line-height: 1; }
+.mac .num small { font-size: 16px; color: var(--mute); }
+.mac b { display: block; font-weight: 600; font-size: 14px; margin-top: 4px; }
+.mac > small { color: var(--mute); font-size: 12px; }
+
 /* Hàng hiệp */
 .set { display: grid; grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr) 64px; gap: 8px; align-items: center; margin: 6px 0; }
 .set span { font-size: 14px; color: var(--mute); }
