@@ -44,7 +44,7 @@
   G.ORDER = ['push', 'pull', 'legs', 'rest'];
 
   // Mục tiêu hằng ngày mặc định [thấp, cao, đơn vị]. Sửa được trong tab Cài đặt.
-  G.DEFAULT_TARGETS = { kcal: [2200, 2400, 'kcal'], pro: [140, 160, 'g'], steps: [8000, 10000, 'bước'] };
+  G.DEFAULT_TARGETS = { kcal: [2200, 2400, 'kcal'], pro: [140, 160, 'g'], carb: [200, 240, 'g'] };
   // Mục tiêu đang dùng (app ghi đè từ settings.targets khi khởi động)
   G.TARGETS = JSON.parse(JSON.stringify(G.DEFAULT_TARGETS));
 })(window.GL = window.GL || {});

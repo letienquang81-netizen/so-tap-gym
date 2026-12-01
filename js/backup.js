@@ -3,7 +3,8 @@
 // Nhập được dữ liệu từ bản web cũ (nút "Sao chép dữ liệu (JSON)").
 (function (G) {
   const DATE = /^\d{4}-\d\d-\d\d$/;
-  const FIELDS = ['wt', 'waist', 'bf', 'kcal', 'pro', 'steps', 'note'];
+  // waist / steps / note: không còn nhập trong app, vẫn giữ khi khôi phục dữ liệu cũ
+  const FIELDS = ['wt', 'waist', 'bf', 'kcal', 'pro', 'carb', 'steps', 'note'];
   const str = v => v == null ? '' : String(v);
 
   /** Làm sạch một ngày: chỉ giữ các trường đã biết, ép về chuỗi như người dùng gõ. */
@@ -26,7 +27,7 @@
   function cleanTargets(t) {
     if (!t || typeof t !== 'object') return undefined;
     const out = {};
-    for (const k of ['kcal', 'pro', 'steps']) {
+    for (const k of ['kcal', 'pro', 'carb']) {
       const x = t[k];
       if (Array.isArray(x) && isFinite(x[0]) && isFinite(x[1]) && +x[0] > 0 && +x[1] >= +x[0]) out[k] = [+x[0], +x[1]];
     }

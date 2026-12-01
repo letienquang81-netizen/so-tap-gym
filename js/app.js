@@ -81,7 +81,7 @@
   }
 
   // ---------- Thẻ Cơ thể & ăn uống ----------
-  const METERS = [['kcal', 'Calo', [100, 300, 500]], ['pro', 'Đạm', [10, 25, 40]], ['steps', 'Bước chân', [1000, 3000]]];
+  const METERS = [['kcal', 'Calo', [100, 300, 500]], ['pro', 'Đạm', [10, 25, 40]], ['carb', 'Tinh bột', [10, 25, 50]]];
 
   function meterHtml(k, v) {
     const m = M.meterInfo(k, v, dayTargets());
@@ -92,17 +92,15 @@
   function vBody(D) {
     let h = `<div class="card"><h2>Cơ thể & ăn uống</h2><div class="row2">
       <div><label class="l" for="m-wt">Cân nặng</label><div class="fld"><input id="m-wt" inputmode="decimal" data-m="wt" value="${esc(D.wt ?? '')}" placeholder="${esc(lastVal('wt'))}"><i>kg</i></div></div>
-      <div><label class="l" for="m-waist">Vòng bụng</label><div class="fld"><input id="m-waist" inputmode="decimal" data-m="waist" value="${esc(D.waist ?? '')}" placeholder="${esc(lastVal('waist'))}"><i>cm</i></div></div>
       <div><label class="l" for="m-bf">Mỡ cơ thể</label><div class="fld"><input id="m-bf" inputmode="decimal" data-m="bf" value="${esc(D.bf ?? '')}" placeholder="${esc(lastVal('bf'))}"><i>%</i></div></div></div>
-      <p class="muted" style="margin:6px 0 0">Cân sau khi thức dậy. Vòng bụng đo ngang rốn, 2 tuần/lần. % mỡ đo bằng InBody hoặc thước kẹp, 2–4 tuần/lần. Số mờ là lần ghi trước.</p>`;
+      <p class="muted" style="margin:6px 0 0">Cân sau khi thức dậy. % mỡ đo bằng InBody hoặc thước kẹp, 2–4 tuần/lần. Số mờ là lần ghi trước.</p>`;
     for (const [k, l, q] of METERS) {
       h += `<div class="meter"><label class="l" for="m-${k}">${l}</label>
         <div class="fld"><input id="m-${k}" inputmode="numeric" pattern="[0-9]*" data-m="${k}" value="${esc(D[k] ?? '')}"><i>${dayTargets()[k][2]}</i></div>
         <div id="mt-${k}">${meterHtml(k, D[k])}</div>
         <div class="quick">${q.map(x => `<button data-plus="${k}" data-v="${x}">+${M.fmtN(x, 0)}</button>`).join('')}</div></div>`;
     }
-    h += `<label class="l" for="m-note">Ghi chú</label><input id="m-note" class="note" data-m="note" value="${esc(D.note ?? '')}" placeholder="Ngủ, cảm giác, đau mỏi…"></div>`;
-    return h;
+    return h + `</div>`;
   }
 
   // ---------- Ăn hôm nay (Katch–McArdle) ----------
@@ -151,7 +149,7 @@
     if (!el) return;
     el.innerHTML = vNut();
     const D = store.day(cur);
-    for (const k of ['kcal', 'pro']) { const m = document.getElementById('mt-' + k); if (m) m.innerHTML = meterHtml(k, D[k]); }
+    for (const k of ['kcal', 'pro', 'carb']) { const m = document.getElementById('mt-' + k); if (m) m.innerHTML = meterHtml(k, D[k]); }
   }
 
   // Lần đo gần nhất trước ngày đang xem (gợi ý mờ trong ô)
@@ -166,20 +164,20 @@
     const q = M.quickStats(S.days, t);
     const show = v => v == null ? '–' : M.fmtN(v, 0);
     const wk = M.weeklyAvg(S.days, 'wt', 12);
-    const ws = M.lastMeasures(S.days, 'waist', 16);
+    const bs = M.lastMeasures(S.days, 'bf', 16);
     const curWk = wk.length && wk[wk.length - 1].key === M.weekKey(t) ? wk[wk.length - 1] : null;
     const adj = M.adjustHint(S.days, t);
     const lifts = M.liftTable(S.days);
 
-    let h = `<div class="top"><div class="wrap"><h1>Tiến độ</h1><p class="sub">Vòng bụng và mức tạ nói thật hơn cân nặng.</p></div></div><div class="wrap">`;
+    let h = `<div class="top"><div class="wrap"><h1>Tiến độ</h1><p class="sub">% mỡ và mức tạ nói thật hơn cân nặng.</p></div></div><div class="wrap">`;
     if (adj) h += `<div class="card adjust"><h2>Gợi ý điều chỉnh</h2><p>${esc(adj.txt)}</p></div>`;
     h += `<div class="card"><div class="stats">
       <div class="stat"><div class="num">${q.done7}</div><small>buổi tập 7 ngày qua</small></div>
       <div class="stat"><div class="num">${q.done28}</div><small>buổi tập 4 tuần qua</small></div>
       <div class="stat"><div class="num">${curWk ? M.fmtN(curWk.y) : '–'}</div><small>kg TB tuần này</small></div>
-      <div class="stat"><div class="num">${show(q.pro)}</div><small>g đạm TB/ngày</small></div>
       <div class="stat"><div class="num">${show(q.kcal)}</div><small>kcal TB/ngày</small></div>
-      <div class="stat"><div class="num">${show(q.steps)}</div><small>bước TB/ngày</small></div>
+      <div class="stat"><div class="num">${show(q.pro)}</div><small>g đạm TB/ngày</small></div>
+      <div class="stat"><div class="num">${show(q.carb)}</div><small>g tinh bột TB/ngày</small></div>
       </div><p class="muted" style="margin:10px 0 0">Trung bình 7 ngày, chỉ tính ngày có ghi.</p></div>`;
 
     h += `<div class="card"><h2>Cân nặng trung bình tuần</h2>`;
@@ -192,9 +190,9 @@
         : 'Cần 2 tuần liền có cân để so sánh';
       h += `<p class="muted" style="margin:0 0 8px">${line} · mục tiêu −0,25 đến −0,5 kg/tuần</p><div class="fig" data-chart="wt"></div>`;
     } else h += `<p class="empty">Cân mỗi sáng ít nhất 2 tuần để thấy xu hướng.</p>`;
-    h += `</div><div class="card"><h2>Vòng bụng</h2>`;
-    if (ws.length > 1) h += `<div class="fig" data-chart="waist"></div>`;
-    else h += `<p class="empty">Đo vòng bụng ngang rốn mỗi 2 tuần.${ws.length ? ' Cần thêm 1 lần đo nữa.' : ''}</p>`;
+    h += `</div><div class="card"><h2>Mỡ cơ thể</h2>`;
+    if (bs.length > 1) h += `<div class="fig" data-chart="bf"></div>`;
+    else h += `<p class="empty">Đo % mỡ mỗi 2–4 tuần, cùng một máy, cùng giờ trong ngày.${bs.length ? ' Cần thêm 1 lần đo nữa.' : ''}</p>`;
     h += `</div>`;
 
     h += `<div class="card"><h2>Mức tạ theo bài</h2>`;
@@ -213,15 +211,15 @@
       const f = el.dataset.chart;
       const pts = f === 'wt'
         ? M.weeklyAvg(S.days, 'wt', 12).map(p => ({ ...p, tip: 'tuần ' + p.l + ' · ' + p.count + ' lần cân' }))
-        : M.lastMeasures(S.days, 'waist', 16).map(p => ({ ...p, tip: fmtDay(p.key) }));
+        : M.lastMeasures(S.days, 'bf', 16).map(p => ({ ...p, tip: fmtDay(p.key) }));
       let lastW = 0;
-      const ro = new ResizeObserver(() => { if (el.clientWidth !== lastW) { lastW = el.clientWidth; G.chart.lineChart(el, pts, f === 'wt' ? 'kg' : 'cm'); } });
+      const ro = new ResizeObserver(() => { if (el.clientWidth !== lastW) { lastW = el.clientWidth; G.chart.lineChart(el, pts, f === 'wt' ? 'kg' : '%'); } });
       ro.observe(el); charts.push(ro);
     });
   }
 
   // ---------- Tab Cài đặt ----------
-  const TLABEL = { kcal: 'Calo', pro: 'Đạm', steps: 'Bước chân' };
+  const TLABEL = { kcal: 'Calo', pro: 'Đạm', carb: 'Tinh bột' };
   let pendingImport = null, importMsg = '';
 
   function applyTargets() {
@@ -249,13 +247,13 @@
       ${sh.length ? '<button class="btn ghost" data-clearshift>Xoá mọi lần lùi lịch</button>' : ''}</div>`;
 
     h += `<div class="card"><h2>Mục tiêu hằng ngày</h2>`;
-    for (const k of ['kcal', 'pro', 'steps']) {
+    for (const k of ['kcal', 'pro', 'carb']) {
       const [lo, hi, u] = G.TARGETS[k];
       h += `<label class="l">${TLABEL[k]} (${u})</label><div class="row2" style="margin-bottom:10px">
         <div class="fld"><input inputmode="numeric" pattern="[0-9]*" data-t="${k}" data-j="0" value="${lo}" aria-label="${TLABEL[k]} tối thiểu"><i>từ</i></div>
         <div class="fld"><input inputmode="numeric" pattern="[0-9]*" data-t="${k}" data-j="1" value="${hi}" aria-label="${TLABEL[k]} tối đa"><i>đến</i></div></div>`;
     }
-    h += `<p class="muted" id="tmsg" style="margin:0 0 10px">Khi đã nhập cân nặng và % mỡ, calo và đạm tự tính mỗi ngày theo Katch–McArdle (thẻ "Ăn hôm nay"). Hai mục trên chỉ dùng khi chưa có % mỡ.</p>
+    h += `<p class="muted" id="tmsg" style="margin:0 0 10px">Khi đã nhập cân nặng và % mỡ, calo, đạm và tinh bột tự tính mỗi ngày theo Katch–McArdle (thẻ "Ăn hôm nay"). Các mục trên chỉ dùng khi chưa có % mỡ.</p>
       ${st.targets ? '<button class="btn ghost" data-resettargets>Về mục tiêu mặc định</button>' : ''}</div>`;
 
     const nEx = P.DAYS.map(t => PLAN[t].ex.length);

@@ -37,7 +37,7 @@
 
   /** Số buổi đã tập 7 / 28 ngày qua (tính cả hôm nay) và trung bình 7 ngày (chỉ các ngày có ghi). */
   function quickStats(days, today) {
-    let done7 = 0, done28 = 0; const k = [], p = [], s = [];
+    let done7 = 0, done28 = 0; const k = [], p = [], c = [];
     for (let i = 0; i < 28; i++) {
       const D = days[addDays(today, -i)];
       if (!D) continue;
@@ -45,11 +45,11 @@
       if (i < 7) {
         if (num(D.kcal) != null) k.push(num(D.kcal));
         if (num(D.pro) != null) p.push(num(D.pro));
-        if (num(D.steps) != null) s.push(num(D.steps));
+        if (num(D.carb) != null) c.push(num(D.carb));
       }
     }
     const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
-    return { done7, done28, kcal: avg(k), pro: avg(p), steps: avg(s) };
+    return { done7, done28, kcal: avg(k), pro: avg(p), carb: avg(c) };
   }
 
   /** Bảng mức tạ: mỗi bài đã có hiệp ghi đủ kg + số lần → mức gần nhất, cao nhất, ngày gần nhất. */
@@ -76,9 +76,10 @@
   }
 
   /**
-   * Quy tắc điều chỉnh: nếu 3 tuần liền cân nặng TB tuần VÀ vòng bụng không giảm → gợi ý.
+   * Quy tắc điều chỉnh: 3 tuần liền cân nặng TB tuần không giảm → gợi ý.
    * - Cân nặng: TB tuần vừa xong (tuần trước tuần hiện tại) ≥ TB tuần cách đó 3 tuần.
-   * - Vòng bụng: lần đo mới nhất ≥ lần đo gần nhất cách nó ít nhất 21 ngày.
+   * - Nếu có 2 lần đo % mỡ cách nhau ≥ 21 ngày và % mỡ đang giảm → không gợi ý
+   *   (cân đứng mà mỡ giảm = đang lên cơ, đúng hướng).
    * Trả null nếu chưa đủ dữ liệu hoặc vẫn đang giảm.
    */
   function adjustHint(days, today) {
@@ -87,17 +88,14 @@
     for (const x of weeklyAvg(days, 'wt', 1000)) wk[x.key] = x.y;
     if (wk[w3] == null || wk[w0] == null) return null;
     if (wk[w3] < wk[w0]) return null;
-    const ws = datesWith(days, 'waist').filter(d => d <= today);
-    if (!ws.length) return null;
-    const now = ws[ws.length - 1];
-    const then = ws.filter(d => d <= addDays(now, -21)).pop();
-    if (!then) return null;
-    const a = num(days[then].waist), b = num(days[now].waist);
-    if (b < a) return null;
+    const bs = datesWith(days, 'bf').filter(d => d <= today);
+    const now = bs[bs.length - 1];
+    const then = now && bs.filter(d => d <= addDays(now, -21)).pop();
+    if (then && num(days[now].bf) < num(days[then].bf)) return null;
     return {
-      wt: [wk[w0], wk[w3]], waist: [a, b],
-      txt: `3 tuần liền chưa giảm: cân TB tuần ${fmtN(wk[w0])} → ${fmtN(wk[w3])} kg, vòng bụng ${fmtN(a)} → ${fmtN(b)} cm. ` +
-        'Thử giảm thêm 150–200 kcal/ngày hoặc đi thêm 2.000 bước/ngày.',
+      wt: [wk[w0], wk[w3]],
+      txt: `3 tuần liền cân chưa giảm: TB tuần ${fmtN(wk[w0])} → ${fmtN(wk[w3])} kg. ` +
+        'Thử bớt 150–200 kcal/ngày (chủ yếu bớt tinh bột), giữ nguyên đạm.',
     };
   }
 

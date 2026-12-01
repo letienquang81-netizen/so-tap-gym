@@ -155,7 +155,8 @@
   test('Thanh calo: 2.600 → vượt 200 kcal, thanh tối đa 100%', () => {
     const m = M.meterInfo('kcal', '2600'); expect([m.txt, m.pct, m.ok], ['vượt 200 kcal', 100, false]);
   });
-  test('Thanh trống → 0', () => expect(M.meterInfo('steps', '').n, 0));
+  test('Thanh trống → 0', () => expect(M.meterInfo('carb', '').n, 0));
+  test('Thanh tinh bột: 150 g so với 200–240 → còn 50 g', () => expect(M.meterInfo('carb', '150').txt, 'còn 50 g'));
   test('Tuần bắt đầu thứ 2 (CN 06/12 thuộc tuần 30/11)', () =>
     expect([M.weekKey('2026-12-06'), M.weekKey('2026-11-30'), M.weekKey('2026-12-07')], ['2026-11-30', '2026-11-30', '2026-12-07']));
   test('Cân TB tuần, bỏ ngày trống, đọc dấu phẩy', () => {
@@ -168,10 +169,10 @@
   });
   test('Thống kê nhanh: buổi tập 7/28 ngày, TB chỉ tính ngày có ghi', () => {
     const q = M.quickStats({
-      '2026-12-01': { done: true, pro: '150' }, '2026-11-28': { done: true, pro: '130' },
+      '2026-12-01': { done: true, pro: '150', carb: '200' }, '2026-11-28': { done: true, pro: '130' },
       '2026-11-20': { done: true, pro: '10' }, '2026-11-01': { done: true },
     }, '2026-12-01');
-    expect([q.done7, q.done28, q.pro, q.kcal], [2, 3, 140, null]);
+    expect([q.done7, q.done28, q.pro, q.kcal, q.carb], [2, 3, 140, null, 200]);
   });
   test('Bảng mức tạ: gần nhất & cao nhất, bỏ bài không tạ', () => {
     const rows = M.liftTable({
@@ -188,34 +189,25 @@
     return days;
   }
   const T = '2026-12-02', MON = '2026-11-30';
-  test('Điều chỉnh: cân & vòng bụng không giảm 3 tuần → có gợi ý', () => {
-    const d = weeks([76, 76.2, 76.1, 76], MON);
-    d['2026-11-02'] = Object.assign(d['2026-11-02'] || {}, { waist: '88' });
-    d['2026-11-28'] = { waist: '88,5' };
-    const a = M.adjustHint(d, T);
-    expect([!!a, a && a.wt, a && a.waist], [true, [76, 76], [88, 88.5]]);
+  test('Điều chỉnh: cân không giảm 3 tuần → có gợi ý', () => {
+    const a = M.adjustHint(weeks([76, 76.2, 76.1, 76], MON), T);
+    expect([!!a, a && a.wt], [true, [76, 76]]);
   });
-  test('Điều chỉnh: cân đang giảm → không gợi ý', () => {
-    const d = weeks([76.5, 76.2, 76, 75.8], MON);
-    d['2026-11-02'] = Object.assign(d['2026-11-02'] || {}, { waist: '88' }); d['2026-11-28'] = { waist: '88' };
-    expect(M.adjustHint(d, T), null);
-  });
-  test('Điều chỉnh: cân đứng nhưng vòng bụng giảm → không gợi ý', () => {
+  test('Điều chỉnh: cân đang giảm → không gợi ý', () =>
+    expect(M.adjustHint(weeks([76.5, 76.2, 76, 75.8], MON), T), null));
+  test('Điều chỉnh: cân đứng nhưng % mỡ giảm (cách ≥ 3 tuần) → không gợi ý', () => {
     const d = weeks([76, 76, 76, 76], MON);
-    d['2026-11-02'] = Object.assign(d['2026-11-02'] || {}, { waist: '88' }); d['2026-11-28'] = { waist: '87' };
+    d['2026-11-02'] = Object.assign(d['2026-11-02'] || {}, { bf: '25' }); d['2026-11-28'] = { bf: '23,5' };
     expect(M.adjustHint(d, T), null);
   });
-  test('Điều chỉnh: chưa đo vòng bụng đủ 3 tuần → không gợi ý', () => {
-    const d = weeks([76, 76, 76, 76], MON); d['2026-11-20'] = { waist: '88' }; d['2026-11-28'] = { waist: '89' };
-    expect(M.adjustHint(d, T), null);
+  test('Điều chỉnh: % mỡ đo cách nhau chưa đủ 3 tuần → chỉ xét cân', () => {
+    const d = weeks([76, 76, 76, 76], MON); d['2026-11-20'] = { bf: '25' }; d['2026-11-28'] = { bf: '24' };
+    expect(!!M.adjustHint(d, T), true);
   });
-  test('Điều chỉnh: thiếu tuần cân cách 3 tuần → không gợi ý', () => {
-    const d = weeks([76, 76, 76], MON); d['2026-11-01'] = { waist: '88' }; d['2026-11-28'] = { waist: '89' };
-    expect(M.adjustHint(d, T), null);
-  });
+  test('Điều chỉnh: thiếu tuần cân cách 3 tuần → không gợi ý', () =>
+    expect(M.adjustHint(weeks([76, 76, 76], MON), T), null));
   test('Điều chỉnh: tuần hiện tại (chưa xong) không được tính', () => {
     const d = weeks([77, 76.5, 76.2, 76], MON);
-    d['2026-11-02'] = Object.assign(d['2026-11-02'] || {}, { waist: '88' }); d['2026-11-28'] = { waist: '88' };
     d['2026-12-01'] = { wt: '79' };
     expect(M.adjustHint(d, T), null);
   });

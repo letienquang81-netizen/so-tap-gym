@@ -51,7 +51,7 @@
   }
 
   /** Khoảng mục tiêu cho thanh tiến độ calo / đạm. */
-  const ranges = p => ({ kcal: [p.kcal - 100, p.kcal + 100, 'kcal'], pro: [p.pro, p.pro + 20, 'g'] });
+  const ranges = p => ({ kcal: [p.kcal - 100, p.kcal + 100, 'kcal'], pro: [p.pro, p.pro + 20, 'g'], carb: [Math.max(0, p.carb - 20), p.carb + 20, 'g'] });
 
   G.N = { ACT, DEFAULT_ACT, DEFICIT, PRO_PER_LBM, FAT_PER_KG, latest, plan, ranges };
 })(window.GL = window.GL || {});

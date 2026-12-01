@@ -1,6 +1,6 @@
 // Service worker: cho app chạy offline.
 // Khi sửa code, tăng số VERSION để điện thoại tải bản mới.
-const VERSION = 'v7';
+const VERSION = 'v8';
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest',
   'js/data.js', 'js/logic.js', 'js/plan.js', 'js/metrics.js', 'js/nutrition.js', 'js/chart.js', 'js/backup.js', 'js/remind.js',
