@@ -14,13 +14,13 @@
   const DEFAULT_ACT = 1.55;
 
   // Chiến lược cho skinny fat (giảm mỡ, giữ/tăng cơ cùng lúc):
-  // - Ngày tập: thâm hụt nhẹ 10%, nhiều tinh bột để có sức tập.
-  // - Ngày nghỉ: thâm hụt 20%, bớt tinh bột.
+  // - Ngày tập: thâm hụt 16%, nhiều tinh bột để có sức tập.
+  // - Ngày nghỉ: thâm hụt 25%, bớt tinh bột.
   // - Đạm cao, cố định: 2,4 g / kg khối lượng nạc.
-  // - Béo cố định: 1,1 g / kg cân nặng (cao hơn mức tối thiểu để bớt tinh bột).
+  // - Béo: 0,9 g / kg cân nặng ngày tập, 0,83 g / kg ngày nghỉ.
   // - Tinh bột = phần calo còn lại.
-  const DEFICIT = { train: 0.10, rest: 0.20 };
-  const PRO_PER_LBM = 2.4, FAT_PER_KG = 1.1;
+  const DEFICIT = { train: 0.16, rest: 0.25 };
+  const PRO_PER_LBM = 2.4, FAT_PER_KG = { train: 0.9, rest: 0.83 };
 
   /** Lần ghi gần nhất (≤ ngày d) của trường f. */
   function latest(days, f, d) {
@@ -42,7 +42,7 @@
     const tdee = bmr * act;
     const kcal = Math.round(tdee * (1 - (train ? DEFICIT.train : DEFICIT.rest)) / 10) * 10;
     const pro = Math.round(lbm * PRO_PER_LBM);
-    const fat = Math.round(wt * FAT_PER_KG);
+    const fat = Math.round(wt * (train ? FAT_PER_KG.train : FAT_PER_KG.rest));
     const carb = Math.max(0, Math.round((kcal - pro * 4 - fat * 9) / 4));
     return {
       lbm: +lbm.toFixed(1), fatKg: +(wt - lbm).toFixed(1), bmr: Math.round(bmr), tdee: Math.round(tdee),
