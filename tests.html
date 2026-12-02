@@ -319,6 +319,17 @@
     const t = N.plan(70, 25, 1.55, true), r = N.plan(70, 25, 1.55, false);
     expect([r.kcal, r.pro === t.pro, r.fat, r.carb], [1750, true, 58, 181]);
   });
+  test('Chia bữa: đúng số gram từng bữa ngày tập', () => {
+    const p = N.plan(77.9, 30.4, 1.55, true); // 130 / 215 / 70
+    expect(N.meals(p).map(m => [m.name, m.pro, m.carb, m.fat]),
+      [['Sáng', 33, 54, 21], ['Trưa', 39, 65, 21], ['Trước tập', 20, 43, 7], ['Tối', 38, 53, 21]]);
+  });
+  test('Chia bữa: tổng các bữa khớp mục tiêu ngày tập và ngày nghỉ', () => {
+    for (const train of [true, false]) {
+      const p = N.plan(77.9, 30.4, 1.55, train), s = k => N.meals(p).reduce((a, m) => a + m[k], 0);
+      expect([s('pro'), s('carb'), s('fat')], [p.pro, p.carb, p.fat]);
+    }
+  });
   test('Cùng cân nặng, ít mỡ hơn → BMR cao hơn', () =>
     expect(N.plan(80, 12, 1.55, true).bmr > N.plan(80, 30, 1.55, true).bmr, true));
   test('Số liệu sai → null; hệ số lạ → dùng mặc định', () =>

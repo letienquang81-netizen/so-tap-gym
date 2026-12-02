@@ -50,8 +50,29 @@
     };
   }
 
+  // Chia đạm / tinh bột / béo cho từng bữa. Ngày tập dồn thêm tinh bột vào bữa trước tập.
+  const MEALS = {
+    train: [['Sáng', .25, .25, .30], ['Trưa', .30, .30, .30], ['Trước tập', .15, .20, .10], ['Tối', .30, .25, .30]],
+    rest: [['Sáng', .25, .30, .30], ['Trưa', .30, .30, .30], ['Bữa phụ', .15, .10, .10], ['Tối', .30, .30, .30]],
+  };
+
+  /** Chia mục tiêu ngày p (từ plan) thành các bữa; bữa cuối nhận phần dư nên tổng luôn khớp p. */
+  function meals(p) {
+    const left = { pro: p.pro, carb: p.carb, fat: p.fat };
+    const rows = MEALS[p.train ? 'train' : 'rest'];
+    return rows.map(([name, ...share], i) => {
+      const m = { name };
+      ['pro', 'carb', 'fat'].forEach((k, j) => {
+        m[k] = i === rows.length - 1 ? left[k] : Math.round(p[k] * share[j]);
+        left[k] -= m[k];
+      });
+      m.kcal = m.pro * 4 + m.carb * 4 + m.fat * 9;
+      return m;
+    });
+  }
+
   /** Khoảng mục tiêu cho thanh tiến độ calo / đạm. */
   const ranges = p => ({ kcal: [p.kcal - 100, p.kcal + 100, 'kcal'], pro: [p.pro, p.pro + 20, 'g'], carb: [Math.max(0, p.carb - 20), p.carb + 20, 'g'] });
 
-  G.N = { ACT, DEFAULT_ACT, DEFICIT, PRO_PER_LBM, FAT_PER_KG, latest, plan, ranges };
+  G.N = { ACT, DEFAULT_ACT, DEFICIT, PRO_PER_LBM, FAT_PER_KG, latest, plan, meals, ranges };
 })(window.GL = window.GL || {});

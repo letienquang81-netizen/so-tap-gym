@@ -12,7 +12,7 @@ Web app chạy offline, cài lên màn hình chính iPhone qua Safari. Không c�
 | `js/plan.js` | Danh sách bài sửa được trong app (lưu ở `settings.plan`) |
 | `js/remind.js` | Tạo file lịch .ics để nhắc tập |
 | `js/metrics.js` | Logic thuần: mục tiêu ăn uống, trung bình tuần, thống kê, quy tắc điều chỉnh |
-| `js/nutrition.js` | Logic thuần: BMR Katch–McArdle, TDEE, calo + đạm / tinh bột / béo theo ngày tập / ngày nghỉ |
+| `js/nutrition.js` | Logic thuần: BMR Katch–McArdle, TDEE, calo + đạm / tinh bột / béo theo ngày tập / ngày nghỉ, chia theo bữa |
 | `js/chart.js` | Biểu đồ đường SVG |
 | `js/backup.js` | Đọc / kiểm tra / gộp file sao lưu JSON |
 | `js/store.js` | Lưu trên máy (`localStorage`, khoá `gymlog`, cùng cấu trúc với bản web cũ) |

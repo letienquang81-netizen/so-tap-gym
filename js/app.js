@@ -137,6 +137,9 @@
         <div class="mac"><div class="num">${f(p.carb)}<small> g</small></div><b>Tinh bột</b><small>${f(p.carb * 4)} kcal</small></div>
         <div class="mac"><div class="num">${f(p.fat)}<small> g</small></div><b>Chất béo</b><small>${f(p.fat * 9)} kcal</small></div>
       </div>
+      <table style="margin-top:12px"><thead><tr><th>Bữa</th><th class="r">Đạm</th><th class="r">Tinh bột</th><th class="r">Béo</th><th class="r">kcal</th></tr></thead><tbody>
+        ${N.meals(p).map(m => `<tr><td>${m.name}</td><td class="r">${f(m.pro)} g</td><td class="r">${f(m.carb)} g</td><td class="r">${f(m.fat)} g</td><td class="r">${f(m.kcal)}</td></tr>`).join('')}
+      </tbody></table>
       <p class="muted" style="margin:10px 0 0">Theo cân ${f1(w.v)} kg (${when(w)}) · mỡ ${f1(b.v)}% (${when(b)}).</p>
       <label class="l" for="act" style="margin-top:12px">Mức vận động</label>
       <select id="act">${N.ACT.map(([v, l]) => `<option value="${v}"${v === p.act ? ' selected' : ''}>${fc(v)} · ${l}</option>`).join('')}</select>`;
